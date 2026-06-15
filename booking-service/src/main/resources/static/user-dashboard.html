@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Booking & Payment Portal</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .welcome-banner {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px 32px;
+            margin-bottom: 32px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .avatar {
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; font-weight: 700; color: #fff;
+        }
+        .section-title {
+            font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 16px;
+        }
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 18px;
+            margin-bottom: 32px;
+        }
+        .service-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+        .service-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(108,99,255,0.45);
+            box-shadow: 0 12px 32px rgba(108,99,255,0.2);
+        }
+        .service-card .icon { font-size: 2rem; margin-bottom: 12px; }
+        .service-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+        .service-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px; }
+        .service-card .badge {
+            display: inline-block;
+            background: rgba(0,206,201,0.15);
+            border: 1px solid rgba(0,206,201,0.3);
+            color: var(--accent);
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .capabilities {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+        }
+        .capabilities h2 { font-size: 1.1rem; margin-bottom: 16px; }
+        .cap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+        .cap-item {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 0.9rem; color: var(--text-muted);
+        }
+        .cap-item span { color: var(--success); font-weight: 700; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ Booking & Payment</span>
+    <div class="nav-links">
+        <a href="user-dashboard.html" class="active">Dashboard</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Main Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="welcome-banner">
+        <div class="avatar" id="avatarEl">U</div>
+        <div>
+            <h2 id="welcomeName" style="font-size:1.4rem; margin-bottom:6px;">Welcome!</h2>
+            <p id="welcomeSub" style="color:var(--text-muted); font-size:0.9rem;">Customer booking portal</p>
+        </div>
+    </div>
+
+    <div class="section-title">Your Services</div>
+    <div class="services-grid">
+        <div class="service-card" onclick="navigateWithSession('http://localhost:8082/events.html')">
+            <div class="icon">🔍</div>
+            <h3>Search & Browse Events</h3>
+            <p>Search upcoming events, view details, and check seat availability.</p>
+            <span class="badge">Event Service</span>
+        </div>
+        <div class="service-card" onclick="window.location.href='bookings.html'">
+            <div class="icon">🎫</div>
+            <h3>My Bookings & Payments</h3>
+            <p>View booking history, pay for pending reservations, and cancel bookings.</p>
+            <span class="badge">This Service</span>
+        </div>
+        <div class="service-card" onclick="navigateWithSession('http://localhost:8086/notifications.html')">
+            <div class="icon">🔔</div>
+            <h3>Notifications</h3>
+            <p>Receive booking confirmations, payment receipts, and cancellation updates.</p>
+            <span class="badge">Notification Service</span>
+        </div>
+    </div>
+
+    <div class="capabilities">
+        <h2>Customer Capabilities</h2>
+        <div class="cap-list">
+            <div class="cap-item"><span>✓</span> Search Events</div>
+            <div class="cap-item"><span>✓</span> View Event Details</div>
+            <div class="cap-item"><span>✓</span> Book Event</div>
+            <div class="cap-item"><span>✓</span> Make Payment</div>
+            <div class="cap-item"><span>✓</span> View Booking History</div>
+            <div class="cap-item"><span>✓</span> Cancel Booking</div>
+            <div class="cap-item"><span>✓</span> Receive Notifications</div>
+        </div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const currentUser = resolveSession('USER');
+if (!currentUser) { throw new Error('Redirecting...'); }
+
+document.getElementById('welcomeName').textContent = `Hello, ${currentUser.name}!`;
+document.getElementById('welcomeSub').textContent = `Logged in as ${currentUser.email} · USER`;
+document.getElementById('avatarEl').textContent = currentUser.name.charAt(0).toUpperCase();
+</script>
+</body>
+</html>

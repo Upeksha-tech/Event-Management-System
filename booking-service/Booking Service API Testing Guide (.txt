@@ -1,0 +1,67 @@
+Booking Service API Testing Guide (Postman)
+Service Port: 8083
+
+IMPORTANT
+
+The Booking Service relies on standard authentication headers for Role-Based Access Control (RBAC). In Postman, go to the Headers tab for each request and add:
+
+X-User-Role: USER or ADMIN
+X-User-Id: 1 (or whatever ID you want to simulate)
+1. POST Method (Create a Booking)
+Used to create a new booking reservation.
+
+Method: POST
+URL: http://localhost:8083/api/bookings
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: raw (JSON)
+json
+
+{
+  "eventId": 1,
+  "userId": 1,
+  "seats": 2
+}
+Expected Result: Status 201 Created. The response will show the booking details and the total price.
+
+2. POST Method (Pay for a Booking)
+Used to confirm payment for a booking.
+
+Method: POST
+URL: http://localhost:8083/api/bookings/1/pay (Replace '1' with actual booking ID)
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: None Expected Result: Status 200 OK. The booking status changes from PENDING to PAID.
+3. POST Method (Cancel a Booking)
+Used by a user to cancel their own booking.
+
+Method: POST
+URL: http://localhost:8083/api/bookings/1/cancel
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: None Expected Result: Status 200 OK. Booking status updates to CANCELLED and seats are released.
+4. POST Method (Refund a Booking - Admin Only)
+Used by an admin to issue a refund.
+
+Method: POST
+URL: http://localhost:8083/api/bookings/1/refund
+Headers: X-User-Role: ADMIN, X-User-Id: 99
+Body: None Expected Result: Status 200 OK. Booking status updates to REFUNDED.
+5. GET Method (View My Bookings)
+Used by a user to see all their bookings.
+
+Method: GET
+URL: http://localhost:8083/api/bookings/my-bookings?userId=1
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: None Expected Result: Status 200 OK. Returns a JSON array of the user's bookings.
+6. GET Method (View All Bookings - Admin Only)
+Used by an admin to view all bookings in the system.
+
+Method: GET
+URL: http://localhost:8083/api/bookings
+Headers: X-User-Role: ADMIN, X-User-Id: 99
+Body: None Expected Result: Status 200 OK. Returns a JSON array of all bookings.
+7. GET Method (Get Stats - Admin Only)
+Used to retrieve total bookings and revenue.
+
+Method: GET
+URL: http://localhost:8083/api/bookings/stats
+Headers: X-User-Role: ADMIN, X-User-Id: 99
+Body: None Expected Result: Status 200 OK. Returns statistics (e.g. { "totalBookings": 10, "totalRevenue": 500.00 }).

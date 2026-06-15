@@ -1,0 +1,37 @@
+Notification Service API Testing Guide (Postman)
+Service Port: 8086
+
+NOTE
+
+The Notification Service operates mainly as a receiver for the other microservices. You can test it directly, or you will see notifications generated here automatically when you interact with other services!
+
+1. POST Method (Create a Notification)
+Used to manually send a notification alert to the system.
+
+Method: POST
+URL: http://localhost:8086/api/notifications
+Headers: None strictly required.
+Body: raw (JSON)
+json
+
+{
+  "userId": 1,
+  "subject": "System Maintenance",
+  "message": "The system will be offline at midnight."
+}
+Expected Result: Status 201 Created. Returns the notification object with a timestamp.
+
+2. GET Method (Fetch My Notifications)
+Used by a user to check their specific notifications.
+
+Method: GET
+URL: http://localhost:8086/api/notifications
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: None Expected Result: Status 200 OK. Returns an array of notifications aimed at User ID 1.
+3. GET Method (Fetch All Notifications - Admin)
+Used by an admin to see a global feed of all system notifications.
+
+Method: GET
+URL: http://localhost:8086/api/notifications
+Headers: X-User-Role: ADMIN, X-User-Id: 99
+Body: None Expected Result: Status 200 OK. Returns an array of all notifications in the system, sorted by newest first.

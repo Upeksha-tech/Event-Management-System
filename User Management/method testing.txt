@@ -1,0 +1,61 @@
+1. POST Method (Create / Register a User)
+Used to send data to the server to create a new record.
+
+Method: POST
+URL: http://localhost:8081/api/users/register
+Headers: Not strictly required, but Postman usually sets Content-Type: application/json automatically when you select raw JSON.
+Body: Select raw and choose JSON from the dropdown.
+json
+
+
+{
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "mysecurepassword",
+  "phone": "0712345678"
+}
+Hit Send!
+Expected Result: Status 201 Created. You should see the returned JSON object containing the assigned id and the default role of "USER".
+(Note: You can test the Login similarly by sending a POST to /api/users/login with just the "email" and "password").
+
+2. GET Method (Read / Fetch Users)
+Used to retrieve data from the server.
+
+Method: GET
+URL: http://localhost:8081/api/users
+Body: None (Select none in the Body tab).
+Hit Send!
+Expected Result: Status 200 OK. You will receive a JSON array ([ { ... }, { ... } ]) listing all users currently saved in your database.
+(Note: To get a specific user, just add their ID to the URL like this: GET http://localhost:8081/api/users/1. To search by name, use GET http://localhost:8081/api/users/search?name=Jane)
+
+3. PUT Method (Update a User Profile)
+Used to modify an existing record.
+
+Method: PUT
+URL: http://localhost:8081/api/users/1 (Replace '1' with the actual ID of the user you want to update).
+Body: Select raw and JSON. Provide the updated details:
+json
+
+
+{
+  "name": "Jane Smith",
+  "email": "janesmith@example.com",
+  "phone": "0777777777",
+  "password": "newpassword123"
+}
+Hit Send!
+Expected Result: Status 200 OK. The response will show the user object with the newly updated details.
+(Note: To test the Admin-only role change, use PUT http://localhost:8081/api/users/1/role and send {"role": "ADMIN"} in the body).
+
+4. DELETE Method (Delete a User)
+Used to permanently remove a record from the database.
+
+Method: DELETE
+URL: http://localhost:8081/api/users/1 (Replace '1' with the ID of the user to delete).
+Body: None.
+Hit Send!
+Expected Result: Status 200 OK. You will receive the plain text message "User account deleted successfully." If you try to run the GET request again, you'll see that user is gone!
+2:33 PM
+
+
+

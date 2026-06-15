@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Admin Dashboard</title>
+    <meta name="description" content="Admin event management dashboard for the Event Management Platform.">
+    <link rel="stylesheet" href="events.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ EMP Admin</span>
+    <div class="nav-links">
+        <a href="admin-events.html" class="active">Events</a>
+        <a href="admin-venues.html">Venues</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Admin Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <h1>Event Management</h1>
+        <button class="btn btn-primary" onclick="openCreateModal()">+ New Event</button>
+    </div>
+
+    <div id="statsRow" class="stats-row"></div>
+
+    <div class="card">
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="Search events by name...">
+            <button class="btn btn-primary" onclick="filterEvents()">Search</button>
+        </div>
+        <div id="alertBox" class="alert alert-error"></div>
+        <div id="successBox" class="alert alert-success"></div>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Event Name</th>
+                        <th>Date</th>
+                        <th>Venue</th>
+                        <th>Capacity</th>
+                        <th>Available</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="eventsTable"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Create / Edit Modal -->
+<div class="modal-overlay" id="eventModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="modalTitle">Create New Event</h2>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <form id="eventForm" onsubmit="submitEvent(event)">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Event Name</label>
+                    <input type="text" id="evName" required>
+                </div>
+                <div class="form-group">
+                    <label>Venue</label>
+                    <select id="evVenueId" required></select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="evDesc" rows="2"></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Event Date</label>
+                    <input type="date" id="evDate" required>
+                </div>
+                <div class="form-group">
+                    <label>Capacity</label>
+                    <input type="number" id="evCapacity" min="1" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Start Time</label>
+                    <input type="time" id="evStart" required>
+                </div>
+                <div class="form-group">
+                    <label>End Time</label>
+                    <input type="time" id="evEnd" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" onclick="closeModal()" style="color:var(--text-muted); background:rgba(255,255,255,0.05);">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="submitBtn">Create Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- session.js must be loaded first — resolves session from URL params or localStorage cache -->
+<script src="session.js"></script>
+<script>
+const EVENT_API = 'http://localhost:8082/api/events';
+const VENUE_API = 'http://localhost:8082/api/venues';
+
+// Resolve session — require ADMIN role
+const currentUser = resolveSession('ADMIN');
+if (!currentUser) { throw new Error('Redirecting to login...'); }
+
+const HEADERS = { 'Content-Type': 'application/json', 'X-User-Role': currentUser.role };
+
+let allEvents = [];
+let venues    = [];
+let editingId = null;
+
+async function loadVenues() {
+    try {
+        const res = await fetch(VENUE_API, { headers: HEADERS });
+        venues = await res.json();
+        const sel = document.getElementById('evVenueId');
+        sel.innerHTML = venues.map(v => `<option value="${v.venueId}">${v.venueName} (cap: ${v.capacity})</option>`).join('');
+    } catch(e) {}
+}
+
+async function loadEvents() {
+    try {
+        const res = await fetch(EVENT_API, { headers: HEADERS });
+        allEvents = await res.json();
+        renderStats(allEvents);
+        renderTable(allEvents);
+    } catch(e) { showAlert('Could not connect to Event Service. Is it running on port 8082?'); }
+}
+
+function renderStats(events) {
+    const total     = events.length;
+    const active    = events.filter(e => e.status === 'ACTIVE').length;
+    const cancelled = events.filter(e => e.status === 'CANCELLED').length;
+    document.getElementById('statsRow').innerHTML = `
+        <div class="stat-card"><div class="stat-value">${total}</div><div class="stat-label">Total Events</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:var(--success)">${active}</div><div class="stat-label">Active</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:var(--danger)">${cancelled}</div><div class="stat-label">Cancelled</div></div>
+    `;
+}
+
+function filterEvents() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    renderTable(allEvents.filter(e => e.eventName.toLowerCase().includes(q)));
+}
+
+function renderTable(events) {
+    const tbody = document.getElementById('eventsTable');
+    if (!events.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:30px;">No events found.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = events.map(ev => {
+        const badgeClass = ev.status === 'ACTIVE' ? 'badge-active' : ev.status === 'CANCELLED' ? 'badge-cancelled' : 'badge-completed';
+        return `
+        <tr>
+            <td>#${ev.eventId}</td>
+            <td style="font-weight:600;">${ev.eventName}</td>
+            <td>${ev.eventDate}</td>
+            <td>${ev.venueName || '-'}</td>
+            <td>${ev.capacity}</td>
+            <td>${ev.availableSeats}</td>
+            <td><span class="status-badge ${badgeClass}">${ev.status}</span></td>
+            <td style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-success btn-sm" onclick="openEditModal(${ev.eventId})">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="cancelEvent(${ev.eventId})">Cancel</button>
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+function openCreateModal() {
+    editingId = null;
+    document.getElementById('modalTitle').textContent = 'Create New Event';
+    document.getElementById('submitBtn').textContent = 'Create Event';
+    document.getElementById('eventForm').reset();
+    document.getElementById('eventModal').classList.add('open');
+    loadVenues();
+}
+
+function openEditModal(id) {
+    const ev = allEvents.find(e => e.eventId === id);
+    if (!ev) return;
+    editingId = id;
+    document.getElementById('modalTitle').textContent = 'Update Event';
+    document.getElementById('submitBtn').textContent = 'Save Changes';
+    document.getElementById('evName').value = ev.eventName;
+    document.getElementById('evDesc').value = ev.description || '';
+    document.getElementById('evDate').value = ev.eventDate;
+    document.getElementById('evCapacity').value = ev.capacity;
+    document.getElementById('evStart').value = ev.startTime;
+    document.getElementById('evEnd').value = ev.endTime;
+    loadVenues().then(() => { document.getElementById('evVenueId').value = ev.venueId; });
+    document.getElementById('eventModal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('eventModal').classList.remove('open'); }
+
+async function submitEvent(e) {
+    e.preventDefault();
+    const body = {
+        eventName:   document.getElementById('evName').value,
+        description: document.getElementById('evDesc').value,
+        eventDate:   document.getElementById('evDate').value,
+        startTime:   document.getElementById('evStart').value + ':00',
+        endTime:     document.getElementById('evEnd').value + ':00',
+        venueId:     parseInt(document.getElementById('evVenueId').value),
+        capacity:    parseInt(document.getElementById('evCapacity').value)
+    };
+
+    try {
+        const url    = editingId ? `${EVENT_API}/${editingId}` : EVENT_API;
+        const method = editingId ? 'PUT' : 'POST';
+        const res = await fetch(url, { method, headers: HEADERS, body: JSON.stringify(body) });
+        if (res.ok) {
+            closeModal();
+            showSuccess(editingId ? 'Event updated successfully!' : 'Event created successfully!');
+            loadEvents();
+        } else {
+            const err = await res.json();
+            showAlert(err.error || 'Operation failed.');
+        }
+    } catch(err) { showAlert('Server error. Is the Event Service running?'); }
+}
+
+async function cancelEvent(id) {
+    if (!confirm('Are you sure you want to cancel this event?')) return;
+    try {
+        const res = await fetch(`${EVENT_API}/${id}`, { method: 'DELETE', headers: HEADERS });
+        if (res.ok) { showSuccess('Event cancelled.'); loadEvents(); }
+        else { const err = await res.json(); showAlert(err.error || 'Failed to cancel.'); }
+    } catch(e) { showAlert('Server error.'); }
+}
+
+function showAlert(msg) {
+    const b = document.getElementById('alertBox');
+    b.textContent = msg; b.style.display = 'block';
+    setTimeout(() => b.style.display = 'none', 5000);
+}
+function showSuccess(msg) {
+    const b = document.getElementById('successBox');
+    b.textContent = msg; b.style.display = 'block';
+    setTimeout(() => b.style.display = 'none', 4000);
+}
+
+loadEvents();
+</script>
+</body>
+</html>

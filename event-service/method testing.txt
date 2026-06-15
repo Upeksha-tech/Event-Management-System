@@ -1,0 +1,193 @@
+Step-by-step testing order
+Test in this order: Venues first (events need a venueId).
+
+1. Create a venue (ADMIN only)
+POST http://localhost:8082/api/venues
+
+Headers:
+
+Content-Type: application/json
+X-User-Role: ADMIN
+Body (raw → JSON):
+
+{
+  "venueName": "Main Hall",
+  "address": "University Campus, Kelaniya",
+  "capacity": 500,
+  "availabilityStatus": "AVAILABLE"
+}
+Expected: 201 Created with venue details including venueId (e.g. 1).
+
+2. Get all venues (USER or ADMIN)
+GET http://localhost:8082/api/venues
+
+Headers:
+
+X-User-Role: USER
+Expected: 200 OK with a list of venues.
+
+3. Create an event (ADMIN only)
+POST http://localhost:8082/api/events
+
+Headers:
+
+Content-Type: application/json
+X-User-Role: ADMIN
+Body:
+
+{
+  "eventName": "Tech Conference 2026",
+  "description": "Annual technology conference",
+  "eventDate": "2026-07-15",
+  "startTime": "09:00:00",
+  "endTime": "17:00:00",
+  "venueId": 1,
+  "capacity": 300
+}
+Expected: 201 Created with event details (eventId, availableSeats, status, etc.).
+
+4. Get all events (USER or ADMIN)
+GET http://localhost:8082/api/events
+
+Headers:
+
+X-User-Role: USER
+Expected: 200 OK with all events.
+
+5. Get single event by ID
+GET http://localhost:8082/api/events/1
+
+Headers:
+
+X-User-Role: USER
+6. Check availability (no role header needed)
+GET http://localhost:8082/api/events/1/availability
+
+Headers: none required
+
+Expected:
+
+{
+  "available": true,
+  "availableSeats": 300
+}
+7. Update an event (ADMIN only)
+PUT http://localhost:8082/api/events/1
+
+Headers:
+
+Content-Type: application/json
+X-User-Role: ADMIN
+Body:
+
+{
+  "eventName": "Tech Conference 2026 - Updated",
+  "description": "Updated description",
+  "eventDate": "2026-07-15",
+  "startTime": "10:00:00",
+  "endTime": "18:00:00",
+  "venueId": 1,
+  "capacity": 350
+}
+8. Cancel/delete an event (ADMIN only)
+DELETE http://localhost:8082/api/events/1
+
+Headers:
+
+X-User-Role: ADMIN
+Expected:
+
+{
+  "message": "Event cancelled successfully."
+}
+9. Update seat count (service-to-service, no role header)
+PUT http://localhost:8082/api/events/1/seats
+
+Headers:
+
+Content-Type: application/json
+Body (book 1 seat):
+
+{
+  "seatsToChange": -1
+}
+Body (release 1 seat):
+
+{
+  "seatsToChange": 1
+}
+Role access summary
+Endpoint	USER	ADMIN	No header
+GET /api/events
+✅
+✅
+❌ 403
+GET /api/events/{id}
+✅
+✅
+❌ 403
+POST/PUT/DELETE /api/events
+❌ 403
+✅
+❌ 403
+GET /api/events/{id}/availability
+✅
+✅
+✅
+PUT /api/events/{id}/seats
+✅
+✅
+✅
+GET /api/venues
+✅
+✅
+❌ 403
+POST/PUT/DELETE /api/venues
+❌ 403
+✅
+❌ 403
+Test USER vs ADMIN restrictions
+As USER — should fail (403):
+
+POST http://localhost:8082/api/events
+X-User-Role: USER
+As ADMIN — should succeed (201):
+
+POST http://localhost:8082/api/events
+X-User-Role: ADMIN
+Postman collection tip
+Create an Environment with variables:
+
+Variable	Value
+base_url
+http://localhost:8082
+admin_role
+ADMIN
+user_role
+USER
+Then use:
+
+{{base_url}}/api/events
+Header: X-User-Role = {{admin_role}}
+Common errors
+Status	Cause	Fix
+403
+Missing/wrong X-User-Role
+Add header USER or ADMIN
+403
+USER trying admin action
+Use X-User-Role: ADMIN
+404
+Wrong event/venue ID
+Check IDs from GET responses
+Connection refused
+Service not running
+Start Event Service on 8082
+500
+MySQL not running / DB issue
+Start MySQL and check event_db
+Quick smoke test (3 requests)
+POST /api/venues with X-User-Role: ADMIN → create venue
+POST /api/events with X-User-Role: ADMIN → create event (use venueId from step 1)
+GET /api/events with X-User-Role: USER → list events as a regular user
+If you want, I can provide a ready-to-import Postman collection JSON for all these endpoints.

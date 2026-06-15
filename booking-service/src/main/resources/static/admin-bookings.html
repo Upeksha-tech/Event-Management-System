@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Admin Bookings</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .filter-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .filter-tab {
+            padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
+            background: transparent; color: var(--text-muted); cursor: pointer;
+            font-size: 0.85rem; font-weight: 600;
+        }
+        .filter-tab.active, .filter-tab:hover {
+            background: rgba(108,99,255,0.15); color: var(--text); border-color: rgba(108,99,255,0.4);
+        }
+    </style>
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ Admin Bookings</span>
+    <div class="nav-links">
+        <a href="admin-dashboard.html">Dashboard</a>
+        <a href="admin-bookings.html" class="active">All Bookings</a>
+        <a href="admin-occupancy.html">Occupancy</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Main Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <div>
+            <h1 id="pageTitle">All Bookings & Reservations</h1>
+            <span id="welcomeBadge" style="font-size:0.9rem; color:var(--text-muted);"></span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="exportBtn" onclick="exportReport()">📥 Export Report (CSV)</button>
+    </div>
+
+    <div class="stats-row" id="statsRow"></div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="filter-tabs" id="filterTabs">
+        <button class="filter-tab active" data-filter="ALL" onclick="setFilter('ALL', this)">All</button>
+        <button class="filter-tab" data-filter="PENDING" onclick="setFilter('PENDING', this)">Pending</button>
+        <button class="filter-tab" data-filter="PAID" onclick="setFilter('PAID', this)">Paid</button>
+        <button class="filter-tab" data-filter="CANCELLED" onclick="setFilter('CANCELLED', this)">Cancelled</button>
+        <button class="filter-tab" data-filter="REFUNDED" onclick="setFilter('REFUNDED', this)">Refunded</button>
+    </div>
+
+    <div class="card" style="padding: 0; overflow: hidden; border-radius: var(--radius);">
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>User ID</th>
+                        <th>Event</th>
+                        <th>Venue</th>
+                        <th>Booking Date</th>
+                        <th>Status</th>
+                        <th>Amount</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="bookingsTableBody">
+                    <tr><td colspan="8" class="empty-state"><div class="icon">🎫</div><p>Loading...</p></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const BOOKING_API = 'http://localhost:8083/api/bookings';
+
+const currentUser = resolveSession('ADMIN');
+if (!currentUser) { throw new Error('Redirecting...'); }
+
+document.getElementById('welcomeBadge').textContent = `Admin: ${currentUser.name}`;
+
+let allBookings = [];
+let activeFilter = 'ALL';
+
+const tab = new URLSearchParams(window.location.search).get('tab');
+if (tab === 'monitor') {
+    document.getElementById('pageTitle').textContent = 'Monitor Reservations';
+} else if (tab === 'reports') {
+    document.getElementById('pageTitle').textContent = 'Booking Reports';
+    setTimeout(() => exportReport(), 500);
+}
+
+async function loadDashboard() {
+    await loadStats();
+    await loadAllBookings();
+}
+
+async function loadStats() {
+    try {
+        const res = await fetch(`${BOOKING_API}/stats`, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        const stats = await res.json();
+        document.getElementById('statsRow').innerHTML = `
+            <div class="stat-card"><div class="stat-value">${stats.totalBookings}</div><div class="stat-label">Total Bookings</div></div>
+            <div class="stat-card"><div class="stat-value revenue">$${stats.totalRevenue.toFixed(2)}</div><div class="stat-label">Revenue</div></div>
+            <div class="stat-card"><div class="stat-value paid">${stats.paidCount}</div><div class="stat-label">Paid</div></div>
+            <div class="stat-card"><div class="stat-value pending">${stats.pendingCount}</div><div class="stat-label">Pending</div></div>
+            <div class="stat-card"><div class="stat-value cancelled">${stats.cancelledCount}</div><div class="stat-label">Cancelled</div></div>
+            <div class="stat-card"><div class="stat-value refunded">${stats.refundedCount}</div><div class="stat-label">Refunded</div></div>`;
+    } catch(e) { console.error('Stats load failed:', e); }
+}
+
+async function loadAllBookings() {
+    try {
+        const res = await fetch(BOOKING_API, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        allBookings = await res.json();
+        if (tab === 'monitor') setFilter('PENDING', document.querySelector('[data-filter="PENDING"]'));
+        else renderBookings(getFiltered());
+    } catch(e) { showAlert(e.message, 'error'); }
+}
+
+function getFiltered() {
+    if (activeFilter === 'ALL') return allBookings;
+    return allBookings.filter(b => b.paymentStatus === activeFilter);
+}
+
+function setFilter(filter, btn) {
+    activeFilter = filter;
+    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderBookings(getFiltered());
+}
+
+function renderBookings(bookings) {
+    const tbody = document.getElementById('bookingsTableBody');
+    if (!bookings.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-state"><div class="icon">🔍</div><p>No bookings match this filter.</p></td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = bookings.map(b => {
+        const bDate = new Date(b.bookingDate).toLocaleString();
+        const statusBadge = `badge-${b.paymentStatus.toLowerCase()}`;
+
+        let actionButtons = '';
+        if (b.paymentStatus === 'PENDING') {
+            actionButtons = `
+                <button class="btn btn-success btn-sm" onclick="payBooking(${b.bookingId})">Collect Payment</button>
+                <button class="btn btn-danger btn-sm" onclick="cancelBooking(${b.bookingId})">Cancel</button>`;
+        } else if (b.paymentStatus === 'PAID') {
+            actionButtons = `<button class="btn btn-warning btn-sm" onclick="refundBooking(${b.bookingId})">Issue Refund</button>`;
+        } else if (b.paymentStatus === 'CANCELLED') {
+            actionButtons = `<button class="btn btn-warning btn-sm" onclick="refundBooking(${b.bookingId})">Refund</button>`;
+        } else {
+            actionButtons = `<span style="color:var(--text-muted); font-size:0.85rem;">—</span>`;
+        }
+
+        return `
+        <tr>
+            <td>#${b.bookingId}</td>
+            <td style="font-family:monospace;">User #${b.userId}</td>
+            <td style="font-weight:600;">${b.eventName || 'N/A'}</td>
+            <td>${b.venueName || 'TBD'}</td>
+            <td style="font-size:0.85rem; color:var(--text-muted);">${bDate}</td>
+            <td><span class="status-badge ${statusBadge}">${b.paymentStatus}</span></td>
+            <td style="font-weight:600;">$50.00</td>
+            <td><div style="display:flex; gap:8px; flex-wrap:wrap;">${actionButtons}</div></td>
+        </tr>`;
+    }).join('');
+}
+
+async function payBooking(id) {
+    hideAlert();
+    try {
+        const res = await fetch(`${BOOKING_API}/${id}/pay`, { method: 'POST', headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert('Payment collected successfully.', 'success');
+        loadDashboard();
+    } catch(e) { showAlert(e.message, 'error'); }
+}
+
+async function cancelBooking(id) {
+    if (!confirm('Cancel this booking?')) return;
+    hideAlert();
+    try {
+        const res = await fetch(`${BOOKING_API}/${id}/cancel`, { method: 'POST', headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert('Booking cancelled.', 'success');
+        loadDashboard();
+    } catch(e) { showAlert(e.message, 'error'); }
+}
+
+async function refundBooking(id) {
+    if (!confirm('Issue a refund for this booking?')) return;
+    hideAlert();
+    try {
+        const res = await fetch(`${BOOKING_API}/${id}/refund`, { method: 'POST', headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert('Refund issued.', 'success');
+        loadDashboard();
+    } catch(e) { showAlert(e.message, 'error'); }
+}
+
+async function exportReport() {
+    hideAlert();
+    try {
+        const res = await fetch(`${BOOKING_API}/reports`, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'booking-report.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showAlert('Report downloaded successfully.', 'success');
+    } catch(e) { showAlert(e.message, 'error'); }
+}
+
+function showAlert(msg, type) {
+    const alert = document.getElementById('alertBox');
+    alert.textContent = msg;
+    alert.className = `alert alert-${type === 'success' ? 'success' : 'error'}`;
+    alert.style.display = 'block';
+}
+function hideAlert() { document.getElementById('alertBox').style.display = 'none'; }
+
+loadDashboard();
+</script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Admin Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body {
+            display: block;
+            padding: 0;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+        }
+        .topnav {
+            background: rgba(255,255,255,0.04);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding: 0 40px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .topnav .logo {
+            font-size: 1.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fdcb6e, #e17055);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .topnav-right { display: flex; align-items: center; gap: 16px; }
+        .user-chip {
+            background: rgba(253,203,110,0.15);
+            border: 1px solid rgba(253,203,110,0.35);
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 0.85rem;
+            color: #fdcb6e;
+        }
+        .btn-logout {
+            background: rgba(255,118,117,0.15);
+            border: 1px solid rgba(255,118,117,0.35);
+            color: #ff7675;
+            padding: 8px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .btn-logout:hover { background: #ff7675; color: #fff; }
+        .page-body { max-width: 1100px; margin: 40px auto; padding: 0 24px; }
+        .section-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: rgba(255,255,255,0.35);
+            margin-bottom: 16px;
+        }
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 18px;
+            margin-bottom: 36px;
+        }
+        .service-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 18px;
+            padding: 28px 24px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+        .service-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(253,203,110,0.45);
+            box-shadow: 0 16px 40px rgba(253,203,110,0.15);
+        }
+        .service-card .icon { font-size: 2.2rem; margin-bottom: 14px; }
+        .service-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+        .service-card p { font-size: 0.85rem; color: rgba(255,255,255,0.45); line-height: 1.5; margin-bottom: 18px; }
+        .service-card .badge {
+            display: inline-block;
+            background: rgba(0,206,201,0.15);
+            border: 1px solid rgba(0,206,201,0.3);
+            color: #00cec9;
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .admin-panel {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 18px;
+            padding: 28px;
+            margin-bottom: 36px;
+        }
+        .admin-panel h2 { margin-bottom: 16px; font-size: 1.2rem; }
+        .search-bar { display: flex; gap: 10px; margin-bottom: 20px; }
+        .search-bar input { flex: 1; margin: 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        th { color: rgba(255,255,255,0.5); font-size: 0.8rem; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+<nav class="topnav">
+    <span class="logo">⚡ EMP Admin Portal</span>
+    <div class="topnav-right">
+        <span class="user-chip" id="adminChip">ADMIN</span>
+        <button class="btn-logout" onclick="portalLogout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-body">
+
+    <div class="section-title">Platform Services</div>
+    <div class="services-grid">
+        <div class="service-card" onclick="goToService('http://localhost:8082/admin-events.html')">
+            <div class="icon">🗓️</div>
+            <h3>Event Management</h3>
+            <p>Create, edit, and cancel events. Manage schedules and capacity.</p>
+            <span class="badge">Admin Access</span>
+        </div>
+        <div class="service-card" onclick="goToService('http://localhost:8082/admin-venues.html')">
+            <div class="icon">🏟️</div>
+            <h3>Venue Management</h3>
+            <p>Add and update venues, addresses, and availability status.</p>
+            <span class="badge">Admin Access</span>
+        </div>
+        <div class="service-card" onclick="goToService('http://localhost:8083/admin-dashboard.html')">
+            <div class="icon">🎫</div>
+            <h3>Booking & Payment</h3>
+            <p>View all bookings, monitor reservations, generate reports, and track occupancy.</p>
+            <span class="badge">Admin Access</span>
+        </div>
+        <div class="service-card" onclick="goToService('http://localhost:8084/admin-crm.html')">
+            <div class="icon">💬</div>
+            <h3>Customer Relations (CRM)</h3>
+            <p>View inquiries, reply to customers, review feedback, and resolve complaints.</p>
+            <span class="badge">Admin Access</span>
+        </div>
+        <div class="service-card" onclick="goToService('http://localhost:8082/events.html')">
+            <div class="icon">👁️</div>
+            <h3>Browse Events (User View)</h3>
+            <p>Preview how regular users see the event listing portal.</p>
+            <span class="badge">Preview</span>
+        </div>
+        <div class="service-card" onclick="goToService('http://localhost:8085/admin-staff.html')">
+            <div class="icon">👥</div>
+            <h3>Staff Management</h3>
+            <p>Add staff, manage roles, assign tasks, and track performance.</p>
+            <span class="badge">Admin Access</span>
+        </div>
+    </div>
+
+    <div class="section-title">User Management (This Service)</div>
+    <div class="admin-panel">
+        <h2>Registered Users</h2>
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="Search users by name...">
+            <button class="primary" onclick="searchUsers()" style="width:120px; margin:0;">Search</button>
+        </div>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="portal.js"></script>
+<script>
+const adminUser = requireSession('ADMIN');
+if (!adminUser) { throw new Error('Redirecting...'); }
+document.getElementById('adminChip').textContent = `${adminUser.name} · ADMIN`;
+</script>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+Staff Management Service API Testing Guide (Postman)
+Service Port: 8085
+
+NOTE
+
+The Staff Management service does not heavily rely on Headers to block internal functionality since it is isolated for internal dashboard use.
+
+1. POST Method (Add Staff)
+Used to create a new staff member.
+
+Method: POST
+URL: http://localhost:8085/api/staff
+Headers: None strictly required.
+Body: raw (JSON)
+json
+
+{
+  "name": "Alex Admin",
+  "role": "Manager",
+  "task": "Oversee Booking Reports",
+  "status": "Active"
+}
+Expected Result: Status 201 Created. Returns the new staff JSON object. (This also sends an automated alert to the Notification Service!)
+
+2. GET Method (Fetch All Staff)
+Used to retrieve all staff members.
+
+Method: GET
+URL: http://localhost:8085/api/staff
+Headers: None.
+Body: None. Expected Result: Status 200 OK. Returns a JSON array of all staff.
+3. GET Method (Fetch Staff by ID)
+Used to retrieve a specific staff member.
+
+Method: GET
+URL: http://localhost:8085/api/staff/1
+Headers: None.
+Body: None. Expected Result: Status 200 OK. Returns the staff JSON object.
+4. PUT Method (Update Staff / Assign Task)
+Used to update details or assign a new task to a staff member.
+
+Method: PUT
+URL: http://localhost:8085/api/staff/1 (Replace 1 with actual Staff ID)
+Headers: None.
+Body: raw (JSON)
+json
+
+{
+  "name": "Alex Admin",
+  "role": "Manager",
+  "task": "Review Customer Complaints",
+  "status": "Active"
+}
+Expected Result: Status 200 OK. Returns the updated staff details. (If the task changed, it sends an automated alert to the Notification Service!)
+
+5. DELETE Method (Delete Staff)
+Used to remove a staff member permanently.
+
+Method: DELETE
+URL: http://localhost:8085/api/staff/1
+Headers: None.
+Body: None. Expected Result: Status 200 OK. The staff member is deleted.

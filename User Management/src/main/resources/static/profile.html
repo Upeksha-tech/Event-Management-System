@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container" style="max-width: 600px;">
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h1>My Profile</h1>
+        <button class="primary" onclick="logout()" style="width: auto; margin: 0; background: #ff7675; padding: 10px 20px;">Logout</button>
+    </div>
+    
+    <div class="section active">
+        <h2 id="welcomeText" style="text-align: center;">Welcome!</h2>
+        <form id="profileForm">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" id="profName" required style="margin-top: 5px;">
+            </div>
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="profEmail" required style="margin-top: 5px;">
+            </div>
+            <div class="form-group">
+                <label>Phone Number</label>
+                <input type="text" id="profPhone" required style="margin-top: 5px;">
+            </div>
+            <div class="form-group">
+                <label>Update Password <span style="color: rgba(255,255,255,0.5); font-size: 0.85em;">(Optional)</span></label>
+                <input type="password" id="profPassword" placeholder="Leave blank to keep current password" style="margin-top: 5px;">
+            </div>
+            <button type="submit" class="primary">Save Changes</button>
+        </form>
+    </div>
+
+</div>
+
+<script src="profile.js"></script>
+</body>
+</html>

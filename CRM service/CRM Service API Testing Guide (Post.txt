@@ -1,0 +1,88 @@
+CRM Service API Testing Guide (Postman)
+Service Port: 8084
+
+IMPORTANT
+
+The CRM Service uses the following headers for requests:
+
+X-User-Role: USER or ADMIN
+X-User-Id: 1 (or your user ID)
+X-User-Name: John Doe (Optional, used for context)
+X-User-Email: john@example.com (Optional, used for context)
+1. POST Method (Submit Inquiry)
+Used by a user to ask a question.
+
+Method: POST
+URL: http://localhost:8084/api/crm/inquiries
+Headers: X-User-Role: USER, X-User-Id: 1, X-User-Name: Jane Doe, X-User-Email: jane@example.com
+Body: raw (JSON)
+json
+
+{
+  "subject": "Event Question",
+  "message": "What time do the doors open?"
+}
+Expected Result: Status 201 Created. The response returns the submitted inquiry object.
+
+2. POST Method (Submit Feedback)
+Used by a user to provide feedback.
+
+Method: POST
+URL: http://localhost:8084/api/crm/feedback
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: raw (JSON)
+json
+
+{
+  "subject": "Great Platform",
+  "message": "I really enjoyed using the system!"
+}
+Expected Result: Status 201 Created. Returns the saved feedback.
+
+3. POST Method (Submit Complaint)
+Used by a user to submit a complaint.
+
+Method: POST
+URL: http://localhost:8084/api/crm/complaints
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: raw (JSON)
+json
+
+{
+  "subject": "Payment Failed",
+  "message": "My card was charged but booking failed."
+}
+Expected Result: Status 201 Created. Returns the saved complaint.
+
+4. GET Method (View My Requests)
+Used by a user to see all their CRM submissions.
+
+Method: GET
+URL: http://localhost:8084/api/crm/my-requests
+Headers: X-User-Role: USER, X-User-Id: 1
+Body: None Expected Result: Status 200 OK. Returns a JSON array of all inquiries, feedback, and complaints made by the user.
+5. GET Method (View All Inquiries/Complaints/Feedback - Admin)
+Used by admins to view all requests.
+
+Method: GET
+URL:
+http://localhost:8084/api/crm/inquiries
+http://localhost:8084/api/crm/complaints
+http://localhost:8084/api/crm/feedback
+Headers: X-User-Role: ADMIN, X-User-Id: 99
+Body: None Expected Result: Status 200 OK. Returns a JSON array for the selected category.
+6. POST Method (Reply to Inquiry / Resolve Complaint - Admin)
+Used by an admin to answer an inquiry or resolve a complaint.
+
+Method: POST
+URL:
+For Inquiry: http://localhost:8084/api/crm/inquiries/1/reply
+For Complaint: http://localhost:8084/api/crm/complaints/2/resolve
+Headers: X-User-Role: ADMIN, X-User-Id: 99
+Body: raw (JSON)
+json
+
+{
+  "replyMessage": "We have refunded your payment. Thank you."
+}
+Expected Result: Status 200 OK. Returns the updated request with the admin's reply.

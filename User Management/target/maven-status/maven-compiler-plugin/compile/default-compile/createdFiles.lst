@@ -1,0 +1,6 @@
+com\example\CRUD_application\model\User.class
+com\example\CRUD_application\repository\UserRepository.class
+com\example\CRUD_application\controller\UserController.class
+com\example\CRUD_application\CrudApplication.class
+com\example\CRUD_application\service\UserService.class
+com\example\CRUD_application\view\UserView.class

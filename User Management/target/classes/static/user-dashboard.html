@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – My Dashboard</title>
+    <meta name="description" content="User portal for the Event Management Platform.">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* ── Override body flex-center for a full-page layout ── */
+        body {
+            display: block;
+            padding: 0;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+        }
+
+        /* ── Top Navigation ── */
+        .topnav {
+            background: rgba(255,255,255,0.04);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding: 0 40px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .topnav .logo {
+            font-size: 1.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a29bfe, #6c5ce7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 0.5px;
+        }
+        .topnav-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .user-chip {
+            background: rgba(108,92,231,0.2);
+            border: 1px solid rgba(108,92,231,0.4);
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 0.85rem;
+            color: #a29bfe;
+        }
+        .btn-logout {
+            background: rgba(255,118,117,0.15);
+            border: 1px solid rgba(255,118,117,0.35);
+            color: #ff7675;
+            padding: 8px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        .btn-logout:hover { background: #ff7675; color: #fff; }
+
+        /* ── Page body ── */
+        .page-body {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 24px;
+        }
+
+        .welcome-banner {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 32px;
+            margin-bottom: 36px;
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+        .avatar {
+            width: 68px; height: 68px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .welcome-text h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 6px; }
+        .welcome-text p  { color: rgba(255,255,255,0.5); font-size: 0.95rem; }
+
+        /* ── Section headings ── */
+        .section-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: rgba(255,255,255,0.35);
+            margin-bottom: 16px;
+        }
+
+        /* ── Microservice cards ── */
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 18px;
+            margin-bottom: 36px;
+        }
+        .service-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 18px;
+            padding: 28px 24px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .service-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(108,92,231,0.08), transparent);
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+        .service-card:hover { transform: translateY(-5px); border-color: rgba(108,92,231,0.45); box-shadow: 0 16px 40px rgba(108,92,231,0.2); }
+        .service-card:hover::before { opacity: 1; }
+        .service-card .icon { font-size: 2.2rem; margin-bottom: 14px; }
+        .service-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+        .service-card p  { font-size: 0.85rem; color: rgba(255,255,255,0.45); line-height: 1.5; margin-bottom: 18px; }
+        .service-card .badge {
+            display: inline-block;
+            background: rgba(0,206,201,0.15);
+            border: 1px solid rgba(0,206,201,0.3);
+            color: #00cec9;
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .service-card .badge.soon {
+            background: rgba(253,203,110,0.15);
+            border-color: rgba(253,203,110,0.3);
+            color: #fdcb6e;
+        }
+        .service-card.disabled { cursor: not-allowed; opacity: 0.5; }
+        .service-card.disabled:hover { transform: none; box-shadow: none; border-color: rgba(255,255,255,0.08); }
+
+        /* ── Profile card ── */
+        .profile-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 18px;
+            padding: 28px;
+            margin-bottom: 36px;
+        }
+        .profile-card form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .profile-card .form-group label { display: block; font-size: 0.8rem; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+        .profile-card input { margin: 0; }
+        .profile-card .full-width { grid-column: 1 / -1; }
+        .btn-save {
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            border: none;
+            color: #fff;
+            padding: 13px 28px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+            margin-top: 4px;
+        }
+        .btn-save:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(108,92,231,0.5); }
+
+        .success-msg { color: #00cec9; font-size: 0.9rem; margin-top: 12px; display: none; }
+    </style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="topnav">
+    <span class="logo">⚡ EMP Portal</span>
+    <div class="topnav-right">
+        <span class="user-chip" id="userChip">USER</span>
+        <button class="btn-logout" onclick="portalLogout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-body">
+
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+        <div class="avatar" id="avatarEl">U</div>
+        <div class="welcome-text">
+            <h2 id="welcomeName">Welcome!</h2>
+            <p id="welcomeSub">You are logged in to the Event Management Platform.</p>
+        </div>
+    </div>
+
+    <!-- Microservices Section -->
+    <div class="section-title">Platform Services</div>
+    <div class="services-grid">
+
+        <!-- Event Management Service -->
+        <div class="service-card" onclick="goToService('http://localhost:8082/events.html')">
+            <div class="icon">🗓️</div>
+            <h3>Event Management</h3>
+            <p>Browse events, check availability, and book your seat.</p>
+            <span class="badge">Available</span>
+        </div>
+
+        <!-- Booking & Payment -->
+        <div class="service-card" onclick="goToService('http://localhost:8083/user-dashboard.html')">
+            <div class="icon">🎫</div>
+            <h3>Booking & Payment</h3>
+            <p>Search events, book seats, make payments, and manage your reservations.</p>
+            <span class="badge">Available</span>
+        </div>
+
+        <!-- Notifications -->
+        <div class="service-card" onclick="goToService('http://localhost:8086/notifications.html')">
+            <div class="icon">🔔</div>
+            <h3>Notifications</h3>
+            <p>View booking confirmations, payment receipts, and cancellation updates.</p>
+            <span class="badge">Available</span>
+        </div>
+
+        <!-- Customer Relations (CRM) -->
+        <div class="service-card" onclick="goToService('http://localhost:8084/crm.html')">
+            <div class="icon">💬</div>
+            <h3>Customer Relations</h3>
+            <p>Submit inquiries, feedback, and complaints. View your requests and loyalty points.</p>
+            <span class="badge">Available</span>
+        </div>
+
+    </div>
+
+    <!-- My Profile Section -->
+    <div class="section-title">My Profile</div>
+    <div class="profile-card">
+        <form id="profileForm">
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" id="profName" required>
+            </div>
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="profEmail" required>
+            </div>
+            <div class="form-group">
+                <label>Phone Number</label>
+                <input type="text" id="profPhone">
+            </div>
+            <div class="form-group">
+                <label>New Password <span style="color:rgba(255,255,255,0.3); font-size:0.8em;">(leave blank to keep current)</span></label>
+                <input type="password" id="profPassword" placeholder="••••••••">
+            </div>
+            <div class="full-width">
+                <button type="submit" class="btn-save">Save Changes</button>
+                <div class="success-msg" id="saveMsg">✅ Profile updated successfully!</div>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<script src="portal.js"></script>
+<script>
+const API_URL = 'http://localhost:8081/api/users';
+
+// Guard: must be logged in; admins belong on the admin dashboard
+const currentUser = requireSession();
+if (!currentUser) { throw new Error('Redirecting...'); }
+if (currentUser.role === 'ADMIN') {
+    window.location.href = 'admin-dashboard.html';
+    throw new Error('Redirecting...');
+}
+
+// Personalise UI
+document.getElementById('welcomeName').textContent = `Welcome back, ${currentUser.name}! 👋`;
+document.getElementById('welcomeSub').textContent  = `Logged in as ${currentUser.email}`;
+document.getElementById('userChip').textContent    = currentUser.role;
+document.getElementById('avatarEl').textContent    = currentUser.name.charAt(0).toUpperCase();
+
+// Pre-fill profile form
+document.getElementById('profName').value  = currentUser.name;
+document.getElementById('profEmail').value = currentUser.email;
+document.getElementById('profPhone').value = currentUser.phone || '';
+
+// Save profile
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {
+        name:     document.getElementById('profName').value,
+        email:    document.getElementById('profEmail').value,
+        phone:    document.getElementById('profPhone').value,
+        password: document.getElementById('profPassword').value
+    };
+
+    try {
+        const res = await fetch(`${API_URL}/${currentUser.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (res.ok) {
+            const updated = await res.json();
+            localStorage.setItem('currentUser', JSON.stringify(updated));
+            document.getElementById('profPassword').value = '';
+            document.getElementById('welcomeName').textContent = `Welcome back, ${updated.name}! 👋`;
+            document.getElementById('avatarEl').textContent = updated.name.charAt(0).toUpperCase();
+            const msg = document.getElementById('saveMsg');
+            msg.style.display = 'block';
+            setTimeout(() => msg.style.display = 'none', 3000);
+        } else {
+            alert('Failed to update profile.');
+        }
+    } catch(err) {
+        alert('Server error. Make sure the User Management Service is running.');
+    }
+});
+</script>
+</body>
+</html>

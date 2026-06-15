@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Admin CRM</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">💬 EMP Admin CRM</span>
+    <div class="nav-links">
+        <a href="admin-crm.html" class="active">Manage CRM</a>
+        <a href="http://localhost:8086/notifications.html">Notifications</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Back to Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <h1>Customer Relationship Management</h1>
+        <span id="welcomeBadge" style="font-size:0.9rem; color:var(--text-muted);"></span>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="card">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('inquiries', event)">Inquiries</button>
+            <button class="tab-btn" onclick="switchTab('feedback', event)">Feedback</button>
+            <button class="tab-btn" onclick="switchTab('complaints', event)">Complaints</button>
+        </div>
+
+        <div id="panel-inquiries" class="tab-panel active">
+            <h3 style="margin-bottom:16px;">All Inquiries</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Customer</th>
+                            <th>Subject</th>
+                            <th>Message</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inquiriesTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="panel-feedback" class="tab-panel">
+            <h3 style="margin-bottom:16px;">All Feedback</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Customer</th>
+                            <th>Subject</th>
+                            <th>Feedback</th>
+                            <th>Loyalty Pts</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="feedbackTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="panel-complaints" class="tab-panel">
+            <h3 style="margin-bottom:16px;">All Complaints</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Customer</th>
+                            <th>Subject</th>
+                            <th>Details</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="complaintsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const CRM_API = 'http://localhost:8084/api/crm';
+
+const currentUser = resolveSession('ADMIN');
+if (!currentUser) { throw new Error('Redirecting...'); }
+
+document.getElementById('welcomeBadge').textContent = `Admin: ${currentUser.name}`;
+
+let activeTab = 'inquiries';
+
+function switchTab(tab, evt) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    evt.target.classList.add('active');
+    document.getElementById('panel-' + tab).classList.add('active');
+    loadTabData();
+}
+
+function statusBadge(status) {
+    const cls = status === 'OPEN' ? 'badge-open' : status === 'REPLIED' ? 'badge-replied' : 'badge-resolved';
+    return `<span class="status-badge ${cls}">${status}</span>`;
+}
+
+async function loadTabData() {
+    if (activeTab === 'inquiries') await loadInquiries();
+    else if (activeTab === 'feedback') await loadFeedback();
+    else await loadComplaints();
+}
+
+async function loadInquiries() {
+    try {
+        const res = await fetch(`${CRM_API}/inquiries`, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        renderInquiries(await res.json());
+    } catch (e) { showAlert(e.message, 'error'); }
+}
+
+function renderInquiries(items) {
+    const tbody = document.getElementById('inquiriesTableBody');
+    if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><div class="icon">📭</div><p>No inquiries.</p></td></tr>`;
+        return;
+    }
+    tbody.innerHTML = items.map(r => `
+        <tr>
+            <td>#${r.requestId}</td>
+            <td>${r.customerName || 'N/A'}<br><small style="color:var(--text-muted);">${r.customerEmail || ''}</small></td>
+            <td style="font-weight:600;">${r.subject}</td>
+            <td style="max-width:200px;">${r.message}</td>
+            <td>${statusBadge(r.status)}</td>
+            <td>
+                ${r.status === 'OPEN'
+                    ? `<button class="btn btn-success btn-sm" onclick="replyInquiry(${r.requestId})">Reply</button>`
+                    : `<div class="reply-box">${r.adminReply || '—'}</div>`}
+            </td>
+        </tr>`).join('');
+}
+
+async function loadFeedback() {
+    try {
+        const res = await fetch(`${CRM_API}/feedback`, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        renderFeedback(await res.json());
+    } catch (e) { showAlert(e.message, 'error'); }
+}
+
+function renderFeedback(items) {
+    const tbody = document.getElementById('feedbackTableBody');
+    if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><div class="icon">📭</div><p>No feedback.</p></td></tr>`;
+        return;
+    }
+    tbody.innerHTML = items.map(r => `
+        <tr>
+            <td>#${r.requestId}</td>
+            <td>${r.customerName || 'N/A'}</td>
+            <td style="font-weight:600;">${r.subject}</td>
+            <td style="max-width:250px;">${r.message}</td>
+            <td>⭐ ${r.loyaltyPoints ?? 0}</td>
+            <td style="font-size:0.85rem;color:var(--text-muted);">${new Date(r.createdAt).toLocaleString()}</td>
+        </tr>`).join('');
+}
+
+async function loadComplaints() {
+    try {
+        const res = await fetch(`${CRM_API}/complaints`, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        renderComplaints(await res.json());
+    } catch (e) { showAlert(e.message, 'error'); }
+}
+
+function renderComplaints(items) {
+    const tbody = document.getElementById('complaintsTableBody');
+    if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><div class="icon">📭</div><p>No complaints.</p></td></tr>`;
+        return;
+    }
+    tbody.innerHTML = items.map(r => `
+        <tr>
+            <td>#${r.requestId}</td>
+            <td>${r.customerName || 'N/A'}<br><small style="color:var(--text-muted);">${r.customerEmail || ''}</small></td>
+            <td style="font-weight:600;">${r.subject}</td>
+            <td style="max-width:200px;">${r.message}</td>
+            <td>${statusBadge(r.status)}</td>
+            <td>
+                ${r.status === 'OPEN'
+                    ? `<button class="btn btn-warning btn-sm" onclick="resolveComplaint(${r.requestId})">Resolve</button>`
+                    : `<div class="reply-box">${r.adminReply || '—'}</div>`}
+            </td>
+        </tr>`).join('');
+}
+
+async function replyInquiry(id) {
+    const reply = prompt('Enter your reply to this inquiry:');
+    if (!reply || !reply.trim()) return;
+    hideAlert();
+    try {
+        const res = await fetch(`${CRM_API}/inquiries/${id}/reply`, {
+            method: 'POST',
+            headers: authHeaders(currentUser, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ reply: reply.trim() })
+        });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert('Reply sent successfully. Customer has been notified.', 'success');
+        loadInquiries();
+    } catch (e) { showAlert(e.message, 'error'); }
+}
+
+async function resolveComplaint(id) {
+    const reply = prompt('Enter resolution notes for this complaint:');
+    if (!reply || !reply.trim()) return;
+    hideAlert();
+    try {
+        const res = await fetch(`${CRM_API}/complaints/${id}/resolve`, {
+            method: 'POST',
+            headers: authHeaders(currentUser, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ reply: reply.trim() })
+        });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert('Complaint resolved. Customer has been notified.', 'success');
+        loadComplaints();
+    } catch (e) { showAlert(e.message, 'error'); }
+}
+
+function showAlert(msg, type) {
+    const alert = document.getElementById('alertBox');
+    alert.textContent = msg;
+    alert.className = `alert alert-${type === 'success' ? 'success' : 'error'}`;
+    alert.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function hideAlert() {
+    document.getElementById('alertBox').style.display = 'none';
+}
+
+loadInquiries();
+</script>
+</body>
+</html>

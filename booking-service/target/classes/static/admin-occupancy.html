@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Event Occupancy</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .occupancy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+        .occ-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+        }
+        .occ-card h3 { font-size: 1rem; margin-bottom: 8px; }
+        .occ-meta { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px; }
+        .bar-bg { background: rgba(255,255,255,0.08); border-radius: 6px; height: 10px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 6px; transition: width 0.3s; }
+        .bar-fill.low { background: var(--success); }
+        .bar-fill.mid { background: var(--warning); }
+        .bar-fill.high { background: var(--danger); }
+        .occ-stats { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ Event Occupancy</span>
+    <div class="nav-links">
+        <a href="admin-dashboard.html">Dashboard</a>
+        <a href="admin-bookings.html">Bookings</a>
+        <a href="admin-occupancy.html" class="active">Occupancy</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Main Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <h1>Track Event Occupancy</h1>
+        <button class="btn btn-primary btn-sm" onclick="loadOccupancy()">↻ Refresh</button>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div id="occupancyGrid" class="occupancy-grid">
+        <div class="empty-state"><div class="icon">🏟️</div><p>Loading occupancy data...</p></div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const EVENT_API = 'http://localhost:8082/api/events';
+
+const currentUser = resolveSession('ADMIN');
+if (!currentUser) { throw new Error('Redirecting...'); }
+
+async function loadOccupancy() {
+    hideAlert();
+    try {
+        const res = await fetch(EVENT_API, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        renderOccupancy(await res.json());
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function renderOccupancy(events) {
+    const grid = document.getElementById('occupancyGrid');
+    if (!events.length) {
+        grid.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>No events found.</p></div>`;
+        return;
+    }
+
+    grid.innerHTML = events.map(ev => {
+        const filled = ev.capacity - ev.availableSeats;
+        const pct = ev.capacity > 0 ? Math.round((filled / ev.capacity) * 100) : 0;
+        const barClass = pct >= 80 ? 'high' : pct >= 50 ? 'mid' : 'low';
+        const statusColor = ev.status === 'ACTIVE' ? 'var(--success)' : ev.status === 'CANCELLED' ? 'var(--danger)' : 'var(--warning)';
+
+        return `
+        <div class="occ-card">
+            <h3>${ev.eventName}</h3>
+            <div class="occ-meta">📅 ${ev.eventDate} · 📍 ${ev.venueName || 'TBD'}</div>
+            <div class="occ-meta">Status: <span style="color:${statusColor}; font-weight:600;">${ev.status}</span></div>
+            <div class="bar-bg"><div class="bar-fill ${barClass}" style="width:${pct}%"></div></div>
+            <div class="occ-stats">
+                <span>${filled} / ${ev.capacity} seats filled</span>
+                <span style="font-weight:700;">${pct}% occupied</span>
+            </div>
+            <div class="occ-stats" style="margin-top:4px;">
+                <span style="color:var(--accent);">${ev.availableSeats} available</span>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function showAlert(msg, type) {
+    const alert = document.getElementById('alertBox');
+    alert.textContent = msg;
+    alert.className = `alert alert-${type === 'success' ? 'success' : 'error'}`;
+    alert.style.display = 'block';
+}
+function hideAlert() { document.getElementById('alertBox').style.display = 'none'; }
+
+loadOccupancy();
+</script>
+</body>
+</html>

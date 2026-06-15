@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – My Bookings & Payments</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ My Bookings</span>
+    <div class="nav-links">
+        <a href="user-dashboard.html">Dashboard</a>
+        <a href="bookings.html" class="active">My Bookings</a>
+        <a href="#" onclick="navigateWithSession('http://localhost:8082/events.html'); return false;">Browse Events</a>
+        <a href="#" onclick="navigateWithSession('http://localhost:8086/notifications.html'); return false;">Notifications</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Main Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <div>
+            <h1>My Bookings & Payments</h1>
+            <span id="welcomeBadge" style="font-size:0.9rem; color:var(--text-muted);"></span>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="navigateWithSession('http://localhost:8082/events.html')">+ Book New Event</button>
+    </div>
+
+    <div class="stats-row" id="userStats" style="margin-bottom:24px;"></div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="card" style="padding: 0; overflow: hidden; border-radius: var(--radius);">
+        <div style="padding: 20px 24px 0;">
+            <h2 style="font-size:1.1rem; margin-bottom:16px;">Booking History</h2>
+        </div>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Event</th>
+                        <th>Event Date</th>
+                        <th>Venue</th>
+                        <th>Booked On</th>
+                        <th>Payment</th>
+                        <th>Amount</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="bookingsTableBody">
+                    <tr>
+                        <td colspan="8" class="empty-state">
+                            <div class="icon">🎫</div>
+                            <p>Loading your bookings...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const BOOKING_API = 'http://localhost:8083/api/bookings';
+
+const currentUser = resolveSession('USER');
+if (!currentUser) { throw new Error('Redirecting to login...'); }
+
+document.getElementById('welcomeBadge').textContent = `${currentUser.name} · Booking history, payments & cancellations`;
+
+async function loadBookings() {
+    try {
+        const res = await fetch(`${BOOKING_API}/my-bookings?userId=${currentUser.id}`, {
+            headers: authHeaders(currentUser)
+        });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        const bookings = await res.json();
+        renderStats(bookings);
+        renderBookings(bookings);
+    } catch(e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function renderStats(bookings) {
+    const pending  = bookings.filter(b => b.paymentStatus === 'PENDING').length;
+    const paid     = bookings.filter(b => b.paymentStatus === 'PAID').length;
+    const cancelled = bookings.filter(b => b.paymentStatus === 'CANCELLED').length;
+    document.getElementById('userStats').innerHTML = `
+        <div class="stat-card"><div class="stat-value">${bookings.length}</div><div class="stat-label">Total Bookings</div></div>
+        <div class="stat-card"><div class="stat-value pending">${pending}</div><div class="stat-label">Awaiting Payment</div></div>
+        <div class="stat-card"><div class="stat-value paid">${paid}</div><div class="stat-label">Paid</div></div>
+        <div class="stat-card"><div class="stat-value cancelled">${cancelled}</div><div class="stat-label">Cancelled</div></div>`;
+}
+
+function renderBookings(bookings) {
+    const tbody = document.getElementById('bookingsTableBody');
+    if (!bookings.length) {
+        tbody.innerHTML = `
+        <tr>
+            <td colspan="8" class="empty-state">
+                <div class="icon">🔍</div>
+                <p>No bookings yet. <a href="#" onclick="navigateWithSession('http://localhost:8082/events.html'); return false;" style="color:var(--accent);">Browse events</a> to book your first one!</p>
+            </td>
+        </tr>`;
+        return;
+    }
+
+    tbody.innerHTML = bookings.map(b => {
+        const bDate = new Date(b.bookingDate).toLocaleString();
+        const evDate = b.eventDate ? new Date(b.eventDate).toLocaleDateString() : 'TBD';
+        const statusBadge = `badge-${b.paymentStatus.toLowerCase()}`;
+
+        let actionButtons = '';
+        if (b.paymentStatus === 'PENDING') {
+            actionButtons = `
+                <button class="btn btn-success btn-sm" onclick="payBooking(${b.bookingId})">Pay $50</button>
+                <button class="btn btn-danger btn-sm" onclick="cancelBooking(${b.bookingId})">Cancel</button>`;
+        } else if (b.paymentStatus === 'PAID') {
+            actionButtons = `<button class="btn btn-danger btn-sm" onclick="cancelBooking(${b.bookingId})">Cancel Booking</button>`;
+        } else {
+            actionButtons = `<span style="color:var(--text-muted); font-size:0.85rem;">—</span>`;
+        }
+
+        return `
+        <tr>
+            <td>#${b.bookingId}</td>
+            <td style="font-weight:600;">${b.eventName || 'N/A'}</td>
+            <td>📅 ${evDate}</td>
+            <td>${b.venueName || 'TBD'}</td>
+            <td style="font-size:0.85rem; color:var(--text-muted);">${bDate}</td>
+            <td><span class="status-badge ${statusBadge}">${b.paymentStatus}</span></td>
+            <td style="font-weight:600;">$50.00</td>
+            <td><div style="display:flex; gap:8px; flex-wrap:wrap;">${actionButtons}</div></td>
+        </tr>`;
+    }).join('');
+}
+
+async function payBooking(id) {
+    hideAlert();
+    try {
+        const res = await fetch(`${BOOKING_API}/${id}/pay`, {
+            method: 'POST',
+            headers: authHeaders(currentUser)
+        });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert('Payment successful! Check Notifications for your receipt.', 'success');
+        loadBookings();
+    } catch(e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+async function cancelBooking(id) {
+    if (!confirm('Are you sure you want to cancel this booking?')) return;
+    hideAlert();
+    try {
+        const res = await fetch(`${BOOKING_API}/${id}/cancel`, {
+            method: 'POST',
+            headers: authHeaders(currentUser)
+        });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert('Booking cancelled. You will receive a notification shortly.', 'success');
+        loadBookings();
+    } catch(e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function showAlert(msg, type) {
+    const alert = document.getElementById('alertBox');
+    alert.textContent = msg;
+    alert.className = `alert alert-${type === 'success' ? 'success' : 'error'}`;
+    alert.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function hideAlert() { document.getElementById('alertBox').style.display = 'none'; }
+
+loadBookings();
+</script>
+</body>
+</html>

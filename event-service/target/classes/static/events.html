@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Browse Events</title>
+    <meta name="description" content="Browse and explore upcoming events on the Event Management Platform.">
+    <link rel="stylesheet" href="events.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ EMP Events</span>
+    <div class="nav-links">
+        <a href="events.html" class="active">Browse Events</a>
+        <a href="#" id="userBookingsLink" style="display:none" onclick="navigateWithSession('http://localhost:8083/user-dashboard.html'); return false;">My Bookings</a>
+        <a href="#" id="userNotifLink" style="display:none" onclick="navigateWithSession('http://localhost:8086/notifications.html'); return false;">Notifications</a>
+        <a href="#" id="adminLink" style="display:none" onclick="window.location.href='admin-events.html'; return false;">Admin Events</a>
+        <a href="#" id="adminBookingsLink" style="display:none" onclick="navigateWithSession('http://localhost:8083/admin-dashboard.html'); return false;">Manage Bookings</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Back to Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <h1>Search & Browse Events</h1>
+        <span id="welcomeBadge" style="font-size:0.9rem; color:var(--text-muted);"></span>
+    </div>
+
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Search events by name..." onkeyup="if(event.key==='Enter')filterEvents()">
+        <button class="btn btn-primary" onclick="filterEvents()">Search</button>
+    </div>
+
+    <div id="alertBox" class="alert alert-error"></div>
+
+    <div id="eventsGrid" class="events-grid">
+        <div class="empty-state"><div class="icon">📅</div><p>Loading events...</p></div>
+    </div>
+</div>
+
+<!-- Availability Modal -->
+<div class="modal-overlay" id="availabilityModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="modalEventName">Event Availability</h2>
+            <button class="modal-close" onclick="closeModal('availabilityModal')">×</button>
+        </div>
+        <div id="modalContent" style="text-align:center; padding: 20px 0;">
+            <div id="availResult"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-primary" onclick="closeModal('availabilityModal')">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Event Details Modal -->
+<div class="modal-overlay" id="detailModal">
+    <div class="modal" style="max-width:520px;">
+        <div class="modal-header">
+            <h2 id="detailEventName">Event Details</h2>
+            <button class="modal-close" onclick="closeModal('detailModal')">×</button>
+        </div>
+        <div id="detailContent" style="padding: 8px 0;"></div>
+        <div class="modal-footer" id="detailFooter"></div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const EVENT_API = 'http://localhost:8082/api/events';
+const BOOKING_API = 'http://localhost:8083/api/bookings';
+
+const currentUser = resolveSession();
+if (!currentUser) { throw new Error('Redirecting to login...'); }
+
+document.getElementById('welcomeBadge').textContent = `Logged in as ${currentUser.name} (${currentUser.role})`;
+
+if (currentUser.role === 'ADMIN') {
+    document.getElementById('adminLink').style.display = 'inline';
+    document.getElementById('adminBookingsLink').style.display = 'inline';
+} else {
+    document.getElementById('userBookingsLink').style.display = 'inline';
+    document.getElementById('userNotifLink').style.display = 'inline';
+}
+
+let allEvents = [];
+
+function canBook(ev) {
+    return currentUser.role === 'USER'
+        && ev.status === 'ACTIVE'
+        && ev.availableSeats > 0;
+}
+
+async function loadEvents() {
+    try {
+        const res = await fetch(EVENT_API, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        allEvents = await res.json();
+        renderEvents(allEvents);
+    } catch(e) {
+        showAlert(e.message);
+    }
+}
+
+function filterEvents() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const filtered = allEvents.filter(ev => ev.eventName.toLowerCase().includes(q));
+    renderEvents(filtered);
+}
+
+function renderEvents(events) {
+    const grid = document.getElementById('eventsGrid');
+    if (!events.length) {
+        grid.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><p>No events found.</p></div>`;
+        return;
+    }
+    grid.innerHTML = events.map(ev => {
+        const pct = Math.round(((ev.capacity - ev.availableSeats) / ev.capacity) * 100);
+        const badgeClass = ev.status === 'ACTIVE' ? 'badge-active' : ev.status === 'CANCELLED' ? 'badge-cancelled' : 'badge-completed';
+        const bookable = canBook(ev);
+        const safeName = ev.eventName.replace(/'/g, "\\'");
+        const bookBtn = currentUser.role === 'USER'
+            ? `<button class="btn btn-primary btn-sm" ${bookable ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'} onclick="bookEvent(${ev.eventId}, '${safeName}')">${bookable ? 'Book Now' : 'Unavailable'}</button>`
+            : '';
+        return `
+        <div class="event-card">
+            <span class="status-badge ${badgeClass}">${ev.status}</span>
+            <h3>${ev.eventName}</h3>
+            <div class="meta">📅 ${ev.eventDate} &nbsp; ${ev.startTime} – ${ev.endTime}</div>
+            <div class="meta">📍 ${ev.venueName || 'TBD'}</div>
+            <p style="font-size:0.85rem; color:var(--text-muted); margin-top:8px;">${ev.description || ''}</p>
+            <div class="seats-bar">
+                <div class="label"><span>Seats Filled</span><span>${ev.capacity - ev.availableSeats} / ${ev.capacity}</span></div>
+                <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>
+            <div class="card-actions">
+                <button class="btn btn-sm" style="background:rgba(255,255,255,0.08); color:var(--text);" onclick="viewDetails(${ev.eventId})">View Details</button>
+                <button class="btn btn-success btn-sm" onclick="checkAvailability(${ev.eventId}, '${safeName}')">Availability</button>
+                ${bookBtn}
+            </div>
+        </div>`;
+    }).join('');
+}
+
+async function viewDetails(id) {
+    try {
+        const res = await fetch(`${EVENT_API}/${id}`, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        const ev = await res.json();
+        const filled = ev.capacity - ev.availableSeats;
+        const pct = ev.capacity > 0 ? Math.round((filled / ev.capacity) * 100) : 0;
+
+        document.getElementById('detailEventName').textContent = ev.eventName;
+        document.getElementById('detailContent').innerHTML = `
+            <p style="color:var(--text-muted); margin-bottom:16px;">${ev.description || 'No description provided.'}</p>
+            <div style="display:grid; gap:10px; font-size:0.9rem;">
+                <div><strong>Date:</strong> ${ev.eventDate}</div>
+                <div><strong>Time:</strong> ${ev.startTime} – ${ev.endTime}</div>
+                <div><strong>Venue:</strong> ${ev.venueName || 'TBD'}</div>
+                <div><strong>Status:</strong> ${ev.status}</div>
+                <div><strong>Capacity:</strong> ${ev.capacity} seats</div>
+                <div><strong>Available:</strong> ${ev.availableSeats} seats (${pct}% filled)</div>
+            </div>`;
+
+        const footer = document.getElementById('detailFooter');
+        if (canBook(ev)) {
+            footer.innerHTML = `
+                <button class="btn" onclick="closeModal('detailModal')" style="color:var(--text-muted);">Close</button>
+                <button class="btn btn-primary" onclick="bookEvent(${ev.eventId}, '${ev.eventName.replace(/'/g, "\\'")}'); closeModal('detailModal');">Book This Event</button>`;
+        } else {
+            footer.innerHTML = `<button class="btn btn-primary" onclick="closeModal('detailModal')">Close</button>`;
+        }
+        document.getElementById('detailModal').classList.add('open');
+    } catch(e) {
+        showAlert(e.message);
+    }
+}
+
+async function checkAvailability(id, name) {
+    document.getElementById('modalEventName').textContent = name;
+    document.getElementById('availabilityModal').classList.add('open');
+    try {
+        const res = await fetch(`${EVENT_API}/${id}/availability`);
+        const data = await res.json();
+        document.getElementById('availResult').innerHTML = data.available
+            ? `<p style="font-size:2rem;">✅</p><p style="color:var(--success); font-size:1.1rem; font-weight:600;">Available!</p><p style="color:var(--text-muted); margin-top:8px;">${data.availableSeats} seats remaining</p>`
+            : `<p style="font-size:2rem;">❌</p><p style="color:var(--danger); font-size:1.1rem; font-weight:600;">Not Available</p><p style="color:var(--text-muted); margin-top:8px;">No seats left or event is not active.</p>`;
+    } catch(e) {
+        document.getElementById('availResult').innerHTML = `<p style="color:var(--danger);">Error checking availability.</p>`;
+    }
+}
+
+async function bookEvent(eventId, name) {
+    if (currentUser.role !== 'USER') {
+        showAlert('Only users can book events. Admins manage bookings from the admin panel.');
+        return;
+    }
+    hideAlert();
+    try {
+        const res = await fetch(BOOKING_API, {
+            method: 'POST',
+            headers: authHeaders(currentUser, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ userId: Number(currentUser.id), eventId: eventId })
+        });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        showAlert(`Successfully booked "${name}"! Go to My Bookings to pay.`, 'success');
+        loadEvents();
+    } catch(e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function showAlert(msg, type = 'error') {
+    const b = document.getElementById('alertBox');
+    b.textContent = msg;
+    b.className = type === 'success' ? 'alert alert-success' : 'alert alert-error';
+    b.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function hideAlert() { document.getElementById('alertBox').style.display = 'none'; }
+
+loadEvents();
+</script>
+</body>
+</html>

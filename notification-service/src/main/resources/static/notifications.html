@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – My Notifications</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ EMP Notifications</span>
+    <div class="nav-links">
+        <a href="notifications.html" class="active">My Notifications</a>
+        <a href="#" onclick="navigateWithSession('http://localhost:8082/events.html'); return false;">Browse Events</a>
+        <a href="#" onclick="navigateWithSession('http://localhost:8083/user-dashboard.html'); return false;">My Bookings</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Main Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <h1>My Notifications</h1>
+        <span id="welcomeBadge" style="font-size:0.9rem; color:var(--text-muted);"></span>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div id="notificationsList" class="notifications-list">
+        <div class="empty-state"><div class="icon">🔔</div><p>Loading notifications...</p></div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const NOTIFICATION_API = 'http://localhost:8086/api/notifications';
+
+const currentUser = resolveSession('USER');
+if (!currentUser) { throw new Error('Redirecting...'); }
+
+document.getElementById('welcomeBadge').textContent = `Booking confirmations, payments & cancellations for ${currentUser.name}`;
+
+async function loadNotifications() {
+    try {
+        const res = await fetch(NOTIFICATION_API, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        renderNotifications(await res.json());
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function renderNotifications(notifications) {
+    const list = document.getElementById('notificationsList');
+    if (!notifications.length) {
+        list.innerHTML = `
+        <div class="empty-state">
+            <div class="icon">📭</div>
+            <p>No notifications yet. Book an event to receive updates here.</p>
+        </div>`;
+        return;
+    }
+
+    list.innerHTML = notifications.map(n => {
+        const date = new Date(n.createdAt).toLocaleString();
+        return `
+        <div class="notification-card">
+            <div class="notification-header">
+                <strong>${n.subject}</strong>
+                <span class="notification-date">${date}</span>
+            </div>
+            <p>${n.message}</p>
+        </div>`;
+    }).join('');
+}
+
+function showAlert(msg, type) {
+    const alert = document.getElementById('alertBox');
+    alert.textContent = msg;
+    alert.className = `alert alert-${type === 'success' ? 'success' : 'error'}`;
+    alert.style.display = 'block';
+}
+
+loadNotifications();
+</script>
+</body>
+</html>

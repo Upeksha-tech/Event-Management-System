@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Venue Management</title>
+    <meta name="description" content="Admin venue management for the Event Management Platform.">
+    <link rel="stylesheet" href="events.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ EMP Admin</span>
+    <div class="nav-links">
+        <a href="admin-events.html">Events</a>
+        <a href="admin-venues.html" class="active">Venues</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Admin Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <h1>Venue Management</h1>
+        <button class="btn btn-primary" onclick="openCreateModal()">+ Add Venue</button>
+    </div>
+
+    <div class="card">
+        <div id="alertBox" class="alert alert-error"></div>
+        <div id="successBox" class="alert alert-success"></div>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Venue Name</th>
+                        <th>Address</th>
+                        <th>Capacity</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="venuesTable"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Create / Edit Modal -->
+<div class="modal-overlay" id="venueModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="modalTitle">Add New Venue</h2>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <form id="venueForm" onsubmit="submitVenue(event)">
+            <div class="form-group">
+                <label>Venue Name</label>
+                <input type="text" id="vName" required>
+            </div>
+            <div class="form-group">
+                <label>Address</label>
+                <input type="text" id="vAddress" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Capacity</label>
+                    <input type="number" id="vCapacity" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label>Availability Status</label>
+                    <select id="vStatus">
+                        <option value="AVAILABLE">AVAILABLE</option>
+                        <option value="OCCUPIED">OCCUPIED</option>
+                        <option value="MAINTENANCE">MAINTENANCE</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" onclick="closeModal()" style="color:var(--text-muted); background:rgba(255,255,255,0.05);">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="submitBtn">Add Venue</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- session.js must be loaded first — resolves session from URL params or localStorage cache -->
+<script src="session.js"></script>
+<script>
+const VENUE_API = 'http://localhost:8082/api/venues';
+
+// Resolve session — require ADMIN role
+const currentUser = resolveSession('ADMIN');
+if (!currentUser) { throw new Error('Redirecting to login...'); }
+
+const HEADERS = { 'Content-Type': 'application/json', 'X-User-Role': currentUser.role };
+let allVenues = [];
+let editingId = null;
+
+async function loadVenues() {
+    try {
+        const res = await fetch(VENUE_API, { headers: HEADERS });
+        allVenues = await res.json();
+        renderTable(allVenues);
+    } catch(e) { showAlert('Could not connect to Event Service.'); }
+}
+
+function renderTable(venues) {
+    const tbody = document.getElementById('venuesTable');
+    if (!venues.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:30px;">No venues added yet.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = venues.map(v => {
+        const statusColor = v.availabilityStatus === 'AVAILABLE' ? 'var(--success)' : v.availabilityStatus === 'OCCUPIED' ? 'var(--danger)' : 'var(--warning)';
+        return `
+        <tr>
+            <td>#${v.venueId}</td>
+            <td style="font-weight:600;">${v.venueName}</td>
+            <td>${v.address}</td>
+            <td>${v.capacity}</td>
+            <td><span style="color:${statusColor}; font-weight:600;">${v.availabilityStatus}</span></td>
+            <td style="display:flex; gap:8px;">
+                <button class="btn btn-success btn-sm" onclick="openEditModal(${v.venueId})">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteVenue(${v.venueId})">Delete</button>
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+function openCreateModal() {
+    editingId = null;
+    document.getElementById('modalTitle').textContent = 'Add New Venue';
+    document.getElementById('submitBtn').textContent = 'Add Venue';
+    document.getElementById('venueForm').reset();
+    document.getElementById('venueModal').classList.add('open');
+}
+
+function openEditModal(id) {
+    const v = allVenues.find(v => v.venueId === id);
+    if (!v) return;
+    editingId = id;
+    document.getElementById('modalTitle').textContent = 'Update Venue';
+    document.getElementById('submitBtn').textContent = 'Save Changes';
+    document.getElementById('vName').value = v.venueName;
+    document.getElementById('vAddress').value = v.address;
+    document.getElementById('vCapacity').value = v.capacity;
+    document.getElementById('vStatus').value = v.availabilityStatus;
+    document.getElementById('venueModal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('venueModal').classList.remove('open'); }
+
+async function submitVenue(e) {
+    e.preventDefault();
+    const body = {
+        venueName:          document.getElementById('vName').value,
+        address:            document.getElementById('vAddress').value,
+        capacity:           parseInt(document.getElementById('vCapacity').value),
+        availabilityStatus: document.getElementById('vStatus').value
+    };
+    try {
+        const url    = editingId ? `${VENUE_API}/${editingId}` : VENUE_API;
+        const method = editingId ? 'PUT' : 'POST';
+        const res = await fetch(url, { method, headers: HEADERS, body: JSON.stringify(body) });
+        if (res.ok) {
+            closeModal();
+            showSuccess(editingId ? 'Venue updated!' : 'Venue added!');
+            loadVenues();
+        } else {
+            const err = await res.json();
+            showAlert(err.error || 'Operation failed.');
+        }
+    } catch(e) { showAlert('Server error.'); }
+}
+
+async function deleteVenue(id) {
+    if (!confirm('Delete this venue? Events using it may be affected.')) return;
+    try {
+        const res = await fetch(`${VENUE_API}/${id}`, { method: 'DELETE', headers: HEADERS });
+        if (res.ok) { showSuccess('Venue deleted.'); loadVenues(); }
+        else { const err = await res.json(); showAlert(err.error || 'Failed to delete.'); }
+    } catch(e) { showAlert('Server error.'); }
+}
+
+function showAlert(msg) { const b = document.getElementById('alertBox'); b.textContent = msg; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 5000); }
+function showSuccess(msg) { const b = document.getElementById('successBox'); b.textContent = msg; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 4000); }
+
+loadVenues();
+</script>
+</body>
+</html>

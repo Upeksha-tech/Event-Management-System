@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Admin Booking Portal</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .welcome-banner {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px 32px;
+            margin-bottom: 32px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .avatar {
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #fdcb6e, #e17055);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; font-weight: 700; color: #fff;
+        }
+        .section-title {
+            font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 16px;
+        }
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 18px;
+            margin-bottom: 32px;
+        }
+        .service-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+        .service-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(253,203,110,0.45);
+            box-shadow: 0 12px 32px rgba(253,203,110,0.15);
+        }
+        .service-card .icon { font-size: 2rem; margin-bottom: 12px; }
+        .service-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+        .service-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px; }
+        .service-card .badge {
+            display: inline-block;
+            background: rgba(253,203,110,0.15);
+            border: 1px solid rgba(253,203,110,0.3);
+            color: var(--warning);
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .capabilities {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+        }
+        .capabilities h2 { font-size: 1.1rem; margin-bottom: 16px; }
+        .cap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+        .cap-item {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 0.9rem; color: var(--text-muted);
+        }
+        .cap-item span { color: var(--warning); font-weight: 700; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <span class="logo">⚡ Admin Booking & Payment</span>
+    <div class="nav-links">
+        <a href="admin-dashboard.html" class="active">Dashboard</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Main Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="welcome-banner">
+        <div class="avatar" id="avatarEl">A</div>
+        <div>
+            <h2 id="welcomeName" style="font-size:1.4rem; margin-bottom:6px;">Admin Portal</h2>
+            <p id="welcomeSub" style="color:var(--text-muted); font-size:0.9rem;">Event manager booking controls</p>
+        </div>
+    </div>
+
+    <div class="section-title">Admin Services</div>
+    <div class="services-grid">
+        <div class="service-card" onclick="window.location.href='admin-bookings.html'">
+            <div class="icon">📋</div>
+            <h3>View All Bookings</h3>
+            <p>See every customer booking, payment status, and manage transactions.</p>
+            <span class="badge">Manage</span>
+        </div>
+        <div class="service-card" onclick="window.location.href='admin-bookings.html?tab=monitor'">
+            <div class="icon">📊</div>
+            <h3>Monitor Reservations</h3>
+            <p>Track pending, paid, and cancelled reservations in real time.</p>
+            <span class="badge">Monitor</span>
+        </div>
+        <div class="service-card" onclick="window.location.href='admin-bookings.html?tab=reports'">
+            <div class="icon">📥</div>
+            <h3>Generate Booking Reports</h3>
+            <p>Export revenue summaries and full booking transaction reports as CSV.</p>
+            <span class="badge">Reports</span>
+        </div>
+        <div class="service-card" onclick="window.location.href='admin-occupancy.html'">
+            <div class="icon">🏟️</div>
+            <h3>Track Event Occupancy</h3>
+            <p>Monitor seat fill rates and capacity across all events.</p>
+            <span class="badge">Occupancy</span>
+        </div>
+    </div>
+
+    <div class="capabilities">
+        <h2>Admin / Event Manager Capabilities</h2>
+        <div class="cap-list">
+            <div class="cap-item"><span>✓</span> View All Bookings</div>
+            <div class="cap-item"><span>✓</span> Monitor Reservations</div>
+            <div class="cap-item"><span>✓</span> Generate Booking Reports</div>
+            <div class="cap-item"><span>✓</span> Track Event Occupancy</div>
+        </div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const currentUser = resolveSession('ADMIN');
+if (!currentUser) { throw new Error('Redirecting...'); }
+
+document.getElementById('welcomeName').textContent = `Hello, ${currentUser.name}`;
+document.getElementById('welcomeSub').textContent = `Event Manager · ADMIN`;
+document.getElementById('avatarEl').textContent = currentUser.name.charAt(0).toUpperCase();
+</script>
+</body>
+</html>

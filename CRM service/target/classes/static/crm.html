@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMP – Customer Relations</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+    <span class="logo">💬 EMP CRM</span>
+    <div class="nav-links">
+        <a href="crm.html" class="active">Customer Portal</a>
+        <a href="http://localhost:8086/notifications.html">Notifications</a>
+        <a href="#" onclick="goBackToPortal(); return false;">← Back to Portal</a>
+        <button class="btn btn-logout btn-sm" onclick="logout()">Logout</button>
+    </div>
+</nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <h1>Customer Relations</h1>
+        <div style="display:flex; align-items:center; gap:12px;">
+            <span id="welcomeBadge" style="font-size:0.9rem; color:var(--text-muted);"></span>
+            <span class="loyalty-chip" id="loyaltyChip">⭐ 0 pts</span>
+        </div>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="card">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('inquiry', this)">Submit Inquiry</button>
+            <button class="tab-btn" onclick="switchTab('feedback', this)">Submit Feedback</button>
+            <button class="tab-btn" onclick="switchTab('complaint', this)">Submit Complaint</button>
+            <button class="tab-btn" onclick="switchTab('requests', this)">My Requests</button>
+        </div>
+
+        <div id="panel-inquiry" class="tab-panel active">
+            <h3 style="margin-bottom:16px;">Submit an Inquiry</h3>
+            <form onsubmit="submitInquiry(event)">
+                <div class="form-group">
+                    <label>Subject</label>
+                    <input type="text" id="inquirySubject" required placeholder="What would you like to know?">
+                </div>
+                <div class="form-group">
+                    <label>Message</label>
+                    <textarea id="inquiryMessage" required placeholder="Describe your inquiry..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Submit Inquiry</button>
+            </form>
+        </div>
+
+        <div id="panel-feedback" class="tab-panel">
+            <h3 style="margin-bottom:16px;">Submit Feedback</h3>
+            <form onsubmit="submitFeedback(event)">
+                <div class="form-group">
+                    <label>Subject</label>
+                    <input type="text" id="feedbackSubject" required placeholder="Feedback title">
+                </div>
+                <div class="form-group">
+                    <label>Your Feedback</label>
+                    <textarea id="feedbackMessage" required placeholder="Share your experience..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Submit Feedback</button>
+            </form>
+        </div>
+
+        <div id="panel-complaint" class="tab-panel">
+            <h3 style="margin-bottom:16px;">Submit a Complaint</h3>
+            <form onsubmit="submitComplaint(event)">
+                <div class="form-group">
+                    <label>Subject</label>
+                    <input type="text" id="complaintSubject" required placeholder="Complaint summary">
+                </div>
+                <div class="form-group">
+                    <label>Details</label>
+                    <textarea id="complaintMessage" required placeholder="Describe the issue..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-danger">Submit Complaint</button>
+            </form>
+        </div>
+
+        <div id="panel-requests" class="tab-panel">
+            <h3 style="margin-bottom:16px;">My Requests</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Type</th>
+                            <th>Subject</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Admin Response</th>
+                        </tr>
+                    </thead>
+                    <tbody id="requestsTableBody">
+                        <tr><td colspan="6" class="empty-state"><div class="icon">📋</div><p>Loading...</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="session.js"></script>
+<script>
+const CRM_API = 'http://localhost:8084/api/crm';
+
+const currentUser = resolveSession('USER');
+if (!currentUser) { throw new Error('Redirecting...'); }
+
+document.getElementById('welcomeBadge').textContent = `Logged in as ${currentUser.name}`;
+
+function switchTab(tab, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.getElementById('panel-' + tab).classList.add('active');
+    if (tab === 'requests') loadMyRequests();
+}
+
+function statusBadge(status) {
+    const cls = status === 'OPEN' ? 'badge-open' : status === 'REPLIED' ? 'badge-replied' : 'badge-resolved';
+    return `<span class="status-badge ${cls}">${status}</span>`;
+}
+
+async function loadMyRequests() {
+    try {
+        const res = await fetch(`${CRM_API}/my-requests`, { headers: authHeaders(currentUser) });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        const requests = await res.json();
+        renderRequests(requests);
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function renderRequests(requests) {
+    const tbody = document.getElementById('requestsTableBody');
+    if (!requests.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><div class="icon">📭</div><p>No requests yet.</p></td></tr>`;
+        return;
+    }
+    const latestPoints = requests[0]?.loyaltyPoints ?? 0;
+    document.getElementById('loyaltyChip').textContent = `⭐ ${latestPoints} pts`;
+
+    tbody.innerHTML = requests.map(r => `
+        <tr>
+            <td>#${r.requestId}</td>
+            <td>${r.requestType}</td>
+            <td style="font-weight:600;">${r.subject}</td>
+            <td>${statusBadge(r.status)}</td>
+            <td style="font-size:0.85rem;color:var(--text-muted);">${new Date(r.createdAt).toLocaleString()}</td>
+            <td>${r.adminReply ? `<div class="reply-box">${r.adminReply}</div>` : '<span style="color:var(--text-muted);">—</span>'}</td>
+        </tr>`).join('');
+}
+
+async function submitInquiry(e) {
+    e.preventDefault();
+    await submitRequest('inquiries', {
+        subject: document.getElementById('inquirySubject').value,
+        message: document.getElementById('inquiryMessage').value
+    }, 'Inquiry submitted successfully!');
+    document.getElementById('inquirySubject').value = '';
+    document.getElementById('inquiryMessage').value = '';
+}
+
+async function submitFeedback(e) {
+    e.preventDefault();
+    await submitRequest('feedback', {
+        subject: document.getElementById('feedbackSubject').value,
+        message: document.getElementById('feedbackMessage').value
+    }, 'Feedback submitted! You earned loyalty points.');
+    document.getElementById('feedbackSubject').value = '';
+    document.getElementById('feedbackMessage').value = '';
+}
+
+async function submitComplaint(e) {
+    e.preventDefault();
+    await submitRequest('complaints', {
+        subject: document.getElementById('complaintSubject').value,
+        message: document.getElementById('complaintMessage').value
+    }, 'Complaint logged. Our team will review it.');
+    document.getElementById('complaintSubject').value = '';
+    document.getElementById('complaintMessage').value = '';
+}
+
+async function submitRequest(endpoint, body, successMsg) {
+    hideAlert();
+    try {
+        const res = await fetch(`${CRM_API}/${endpoint}`, {
+            method: 'POST',
+            headers: authHeaders(currentUser, { 'Content-Type': 'application/json' }),
+            body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error(await parseApiError(res));
+        const data = await res.json();
+        if (data.loyaltyPoints != null) {
+            document.getElementById('loyaltyChip').textContent = `⭐ ${data.loyaltyPoints} pts`;
+        }
+        showAlert(successMsg, 'success');
+    } catch (e) {
+        showAlert(e.message, 'error');
+    }
+}
+
+function showAlert(msg, type) {
+    const alert = document.getElementById('alertBox');
+    alert.textContent = msg;
+    alert.className = `alert alert-${type === 'success' ? 'success' : 'error'}`;
+    alert.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function hideAlert() {
+    document.getElementById('alertBox').style.display = 'none';
+}
+
+loadMyRequests();
+</script>
+</body>
+</html>
